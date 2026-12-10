@@ -51,14 +51,10 @@ body {
   font-family: "Inter", system-ui, sans-serif;
   font-size: 13px;
   line-height: 1.45;
-  background-color: var(--bg);
+  background-color: #07080c;
   background-image:
-    radial-gradient(ellipse at 20% 10%, rgba(45, 212, 191, 0.08), transparent 42%),
-    radial-gradient(ellipse at 80% 20%, rgba(139, 92, 246, 0.1), transparent 40%),
-    radial-gradient(ellipse at 50% 90%, rgba(59, 130, 246, 0.08), transparent 45%),
-    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
-  background-size: auto, auto, auto, 36px 36px, 36px 36px;
+    radial-gradient(ellipse at 50% 0%, rgba(120, 160, 220, 0.14), transparent 46%),
+    linear-gradient(180deg, #10131a 0%, #07080c 100%);
 }
 
 button,
@@ -96,11 +92,13 @@ pre {
 }
 
 .glas {
-  background: rgba(14, 16, 22, 0.72);
-  border: 1px solid var(--rand);
-  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(32, 36, 48, 0.94), rgba(14, 16, 22, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
   backdrop-filter: blur(18px);
-  box-shadow: 0 0 48px rgba(59, 130, 246, 0.05);
+  box-shadow:
+    0 22px 44px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 #liste,
@@ -131,17 +129,36 @@ pre {
   position: relative;
   min-height: 0;
   min-width: 0;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
   overflow: hidden;
-  background: rgba(8, 10, 14, 0.35);
+  background:
+    radial-gradient(ellipse at 50% 12%, rgba(140, 180, 240, 0.16), transparent 36%),
+    linear-gradient(180deg, #161a24 0%, #0c0e14 72%);
+  box-shadow:
+    0 28px 50px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 #mitte::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 48%, rgba(45, 212, 191, 0.1), transparent 52%);
+  background: radial-gradient(ellipse at 50% 78%, rgba(0, 0, 0, 0.28), transparent 58%);
+  pointer-events: none;
+}
+
+#buehnen_titel {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 3;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(214, 222, 234, 0.72);
   pointer-events: none;
 }
 
@@ -168,24 +185,60 @@ pre {
   pointer-events: none;
 }
 
-.label {
+.knoten_karte {
   position: absolute;
-  transform: translate(-50%, -50%);
-  padding: 4px 11px;
-  border-radius: 999px;
-  background: rgba(12, 14, 20, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  width: 176px;
+  height: 62px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 16px 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 3px solid var(--akzent, #8b9bb4);
+  background: linear-gradient(180deg, rgba(46, 52, 66, 0.96), rgba(22, 25, 32, 0.96));
   color: #eef1f6;
-  font-size: 12px;
-  white-space: nowrap;
+  text-align: left;
+  box-shadow:
+    0 16px 28px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
   pointer-events: auto;
   cursor: grab;
-  backdrop-filter: blur(10px);
+  transform-origin: center center;
 }
 
-.label.aktiv {
-  border-color: rgba(45, 212, 191, 0.8);
-  box-shadow: 0 0 18px rgba(45, 212, 191, 0.35);
+.knoten_karte.aktiv {
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow:
+    0 18px 32px rgba(0, 0, 0, 0.48),
+    0 0 0 1px var(--akzent, #8b9bb4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.knoten_karte.arbeitet {
+  border-color: rgba(94, 234, 212, 0.7);
+}
+
+.knoten_port {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #10131a;
+  border: 2px solid var(--akzent, #8b9bb4);
+  box-shadow: 0 2px 0 rgba(255, 255, 255, 0.2);
+  pointer-events: none;
+}
+
+.knoten_port.ein {
+  left: -6px;
+}
+
+.knoten_port.aus {
+  right: -6px;
 }
 
 .label_name,
@@ -193,33 +246,30 @@ pre {
   display: block;
 }
 
+.label_name {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .label_live {
-  display: none;
-  max-width: 240px;
-  margin-top: 2px;
-  color: #5eead4;
+  color: #aeb6c4;
   font-size: 11px;
-  line-height: 1.35;
-  white-space: pre-line;
-  text-align: center;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.label.arbeitet {
-  border-color: rgba(94, 234, 212, 0.9);
-  box-shadow: 0 0 16px rgba(45, 212, 191, 0.28);
+.knoten_karte.arbeitet .label_live {
+  color: #5eead4;
 }
 
-.label.arbeitet .label_live {
-  display: block;
-}
-
-.label.erledigt .label_live {
-  display: block;
-  color: #c5cad3;
-}
-
-.label.erledigt {
-  border-color: rgba(255, 255, 255, 0.28);
+.knoten_karte.fertig .label_live {
+  color: #8ee0b4;
 }
 
 #hinweis_maus {
@@ -368,9 +418,10 @@ button:focus-visible {
   display: grid;
   grid-template-columns: 18px minmax(0, 1fr);
   gap: 0 4px;
-  border-radius: 14px;
-  border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.02);
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   transition: transform 0.18s ease, opacity 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
 

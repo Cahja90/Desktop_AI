@@ -2,12 +2,14 @@
 var knoten = [];
 var kanten = [];
 var label_felder = {};
-var yaw = 0.35;
-var pitch = 0.12;
+var yaw = 0.18;
+var pitch = 0.22;
 var yaw_tempo = 0.0008;
 var pitch_tempo = 0;
 var abstand = 4.8;
 var BLICK = 300;
+var KARTEN_BREITE = 176;
+var KARTEN_HOEHE = 62;
 var zieht = false;
 var schiebt = false;
 var schiebe_id = "";
@@ -401,17 +403,20 @@ function farbe_fuer(id) {
 }
 
 function ort_fuer(name, index, gesamt) {
-  var winkel;
-  var radius;
+  var spalten = 3;
+  var spalte;
+  var zeile;
+  var zeilen;
   if (name === "profil") {
-    return {x: 0, y: 0.05, z: 0, r: 0.56};
+    return {x: -2.35, y: 0.35, z: 0.15, r: 0.4};
   }
-  winkel = (index / Math.max(gesamt, 1)) * Math.PI * 2 - Math.PI / 2;
-  radius = 2.05 + (index % 3) * 0.12;
+  spalte = index % spalten;
+  zeile = Math.floor(index / spalten);
+  zeilen = Math.ceil(Math.max(gesamt, 1) / spalten);
   return {
-    x: Math.cos(winkel) * radius,
-    y: Math.sin(winkel) * 1.35,
-    z: Math.sin(winkel * 1.3) * 0.55,
+    x: -0.55 + spalte * 1.55,
+    y: 0.95 - zeile * 0.95 + (zeilen - 1) * 0.15,
+    z: (spalte - 1) * 0.28,
     r: 0.34
   };
 }
@@ -491,6 +496,37 @@ function baue_graph(projekte) {
       knoten[i].z = alt[knoten[i].id].z;
     }
   }
+  if (stellen_kollidieren()) {
+    ort = ort_fuer("profil", 0, 1);
+    knoten[0].x = ort.x;
+    knoten[0].y = ort.y;
+    knoten[0].z = ort.z;
+    for (i = 1; i < knoten.length; i++) {
+      ort = ort_fuer(knoten[i].id, i - 1, knoten.length - 1);
+      knoten[i].x = ort.x;
+      knoten[i].y = ort.y;
+      knoten[i].z = ort.z;
+    }
+  }
+}
+
+function stellen_kollidieren() {
+  var i;
+  var a;
+  for (i = 0; i < knoten.length; i++) {
+    for (a = 0; a < i; a++) {
+      if (Math.abs(knoten[i].x - knoten[a].x) < 0.08 && Math.abs(knoten[i].y - knoten[a].y) < 0.08 && Math.abs(knoten[i].z - knoten[a].z) < 0.08) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function port_span(seite) {
+  var port = document.createElement("span");
+  port.className = "knoten_port " + seite;
+  return port;
 }
 
 function baue_labels() {
@@ -504,14 +540,16 @@ function baue_labels() {
   for (i = 0; i < knoten.length; i++) {
     feld = document.createElement("button");
     feld.type = "button";
-    feld.className = "label";
+    feld.className = "knoten_karte";
     name_el = document.createElement("span");
     name_el.className = "label_name";
     name_el.textContent = knoten[i].name;
     live_el = document.createElement("span");
     live_el.className = "label_live";
+    feld.appendChild(port_span("ein"));
     feld.appendChild(name_el);
     feld.appendChild(live_el);
+    feld.appendChild(port_span("aus"));
     feld.setAttribute("data-id", knoten[i].id);
     feld.addEventListener("pointerdown", function (ereignis) {
       ereignis.preventDefault();
@@ -591,54 +629,61 @@ function schiebe_welt(id, dx_px, dy_px) {
   }
 }
 
-function zeichne_bogen(ctx, x1, y1, x2, y2, hell) {
-  var mx = (x1 + x2) / 2;
-  var my = (y1 + y2) / 2;
-  var dx = x2 - x1;
-  var dy = y2 - y1;
-  var laenge = Math.sqrt(dx * dx + dy * dy) || 1;
-  var cx = mx - (dy / laenge) * 28;
-  var cy = my + (dx / laenge) * 28;
-  ctx.strokeStyle = "rgba(160, 190, 255, " + hell + ")";
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(x1, y1);
-  ctx.quadraticCurveTo(cx, cy, x2, y2);
-  ctx.stroke();
-}
-
-function zeichne_kugel(ctx, x, y, radius, hell, aktiv, farben, arbeitet) {
-  var puls = (aktiv || arbeitet) ? 1 + Math.sin(laufzeit * 2.2) * 0.05 : 1;
-  var r = radius * puls;
-  var koerper;
+function zeichne_boden(ctx, breite, hoehe) {
+  var y = -1.7;
+  var i;
+  var a;
+  var b;
+  var schritt;
   ctx.save();
-  ctx.globalAlpha = hell;
-  koerper = ctx.createRadialGradient(x - r * 0.32, y - r * 0.38, r * 0.08, x, y, r);
-  koerper.addColorStop(0, "#f8fbff");
-  koerper.addColorStop(0.4, farben[0]);
-  koerper.addColorStop(1, farben[1]);
-  ctx.fillStyle = koerper;
-  ctx.shadowColor = farben[0];
-  ctx.shadowBlur = (aktiv || arbeitet) ? 30 : 16;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  if (arbeitet) {
-    ctx.strokeStyle = "rgba(94, 234, 212, 0.95)";
-    ctx.lineWidth = 2.2;
+  ctx.lineWidth = 1;
+  for (i = -5; i <= 5; i++) {
+    schritt = i * 0.62;
+    ctx.strokeStyle = i === 0 ? "rgba(150, 190, 230, 0.28)" : "rgba(120, 160, 210, 0.14)";
+    a = projiziere({x: -3.4, y: y, z: schritt}, breite, hoehe);
+    b = projiziere({x: 3.4, y: y, z: schritt}, breite, hoehe);
     ctx.beginPath();
-    ctx.arc(x, y, r + 16 + Math.sin(laufzeit * 3.1) * 3.5, 0, Math.PI * 2);
+    ctx.moveTo(a.sx, a.sy);
+    ctx.lineTo(b.sx, b.sy);
     ctx.stroke();
-  }
-  if (aktiv) {
-    ctx.strokeStyle = "rgba(255,255,255,0.8)";
-    ctx.lineWidth = 1.4;
+    a = projiziere({x: schritt, y: y, z: -3.4}, breite, hoehe);
+    b = projiziere({x: schritt, y: y, z: 3.4}, breite, hoehe);
     ctx.beginPath();
-    ctx.arc(x, y, r + 9 + Math.sin(laufzeit * 2.2) * 2.5, 0, Math.PI * 2);
+    ctx.moveTo(a.sx, a.sy);
+    ctx.lineTo(b.sx, b.sy);
     ctx.stroke();
   }
   ctx.restore();
+}
+
+function zeichne_kante(ctx, x1, y1, x2, y2, hell, arbeitet) {
+  var dx = Math.max(42, Math.abs(x2 - x1) * 0.46);
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.bezierCurveTo(x1 + dx, y1, x2 - dx, y2, x2, y2);
+  if (arbeitet) {
+    ctx.setLineDash([6, 8]);
+    ctx.lineDashOffset = -laufzeit * 26;
+    ctx.strokeStyle = "rgba(94, 234, 212, " + hell + ")";
+    ctx.lineWidth = 2;
+  } else {
+    ctx.strokeStyle = "rgba(198, 214, 236, " + (hell * 0.72) + ")";
+    ctx.lineWidth = 1.5;
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function karten_massstab(skala) {
+  var wert = skala * 2.15;
+  if (wert < 0.62) {
+    return 0.62;
+  }
+  if (wert > 1.12) {
+    return 1.12;
+  }
+  return wert;
 }
 
 function zeichne_szene() {
@@ -650,22 +695,50 @@ function zeichne_szene() {
   var bilder = [];
   var i;
   var a;
+  var id;
   var von;
   var nach;
   var hell;
   var aktiv;
   var arbeitet;
-  var radius;
   var feld;
   var agenten_hier;
   var live_text;
   var live_feld;
+  var farben;
+  var massstab;
   ctx.clearRect(0, 0, breite, hoehe);
+  zeichne_boden(ctx, breite, hoehe);
+  for (id in label_felder) {
+    if (Object.prototype.hasOwnProperty.call(label_felder, id)) {
+      label_felder[id].style.display = "none";
+    }
+  }
   for (i = 0; i < knoten.length; i++) {
     if (!knoten[i].sichtbar) {
       continue;
     }
     bilder.push({knoten: knoten[i], bild: projiziere(knoten[i], breite, hoehe)});
+    massstab = karten_massstab(bilder[bilder.length - 1].bild.skala);
+    bilder[bilder.length - 1].massstab = massstab;
+    bilder[bilder.length - 1].halb_b = (KARTEN_BREITE * massstab) / 2;
+    bilder[bilder.length - 1].halb_h = (KARTEN_HOEHE * massstab) / 2;
+  }
+  for (i = 0; i < bilder.length; i++) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+    ctx.beginPath();
+    ctx.ellipse(
+      bilder[i].bild.sx,
+      bilder[i].bild.sy + bilder[i].halb_h + 8,
+      bilder[i].halb_b * 0.72,
+      Math.max(4, 7 * bilder[i].massstab),
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+    ctx.restore();
   }
   for (i = 0; i < kanten.length; i++) {
     von = null;
@@ -681,8 +754,9 @@ function zeichne_szene() {
     if (!von || !nach) {
       continue;
     }
-    hell = !gewaehlt || kanten[i].von === gewaehlt || kanten[i].nach === gewaehlt ? 0.85 : 0.32;
-    zeichne_bogen(ctx, von.bild.sx, von.bild.sy, nach.bild.sx, nach.bild.sy, hell);
+    hell = !gewaehlt || kanten[i].von === gewaehlt || kanten[i].nach === gewaehlt ? 0.95 : 0.38;
+    arbeitet = laufende_agenten(von.knoten.id).length > 0 || laufende_agenten(nach.knoten.id).length > 0 || von.knoten.zustand === "laeuft" || nach.knoten.zustand === "laeuft";
+    zeichne_kante(ctx, von.bild.sx + von.halb_b, von.bild.sy, nach.bild.sx - nach.halb_b, nach.bild.sy, hell, arbeitet);
   }
   bilder.sort(function (links, rechts) {
     return rechts.bild.tiefe - links.bild.tiefe;
@@ -691,25 +765,24 @@ function zeichne_szene() {
     aktiv = bilder[i].knoten.id === gewaehlt;
     agenten_hier = letzte_agenten(bilder[i].knoten.id);
     arbeitet = laufende_agenten(bilder[i].knoten.id).length > 0 || bilder[i].knoten.zustand === "laeuft";
-    hell = !gewaehlt || aktiv || arbeitet || bilder[i].knoten.id === "profil" ? 1 : 0.78;
-    radius = Math.max(8, bilder[i].knoten.r * bilder[i].bild.skala * BLICK * (aktiv || arbeitet ? 1.18 : 1));
-    zeichne_kugel(ctx, bilder[i].bild.sx, bilder[i].bild.sy, radius, hell, aktiv, farbe_fuer(bilder[i].knoten.id), arbeitet);
+    farben = farbe_fuer(bilder[i].knoten.id);
     feld = label_felder[bilder[i].knoten.id];
     if (feld) {
       feld.style.display = "block";
       feld.style.left = bilder[i].bild.sx + "px";
-      if (bilder[i].bild.sy - radius < 28) {
-        feld.style.top = (bilder[i].bild.sy + radius + 16) + "px";
-      } else {
-        feld.style.top = (bilder[i].bild.sy - radius - 16) + "px";
-      }
-      feld.style.transform = "translate(-50%, -50%)";
+      feld.style.top = bilder[i].bild.sy + "px";
+      feld.style.zIndex = String(100 + i);
+      feld.style.transform = "translate(-50%, -50%) scale(" + bilder[i].massstab.toFixed(3) + ")";
+      feld.style.setProperty("--akzent", farben[0]);
+      feld.className = "knoten_karte " + punkt_klasse(bilder[i].knoten.zustand);
       feld.classList.toggle("aktiv", aktiv);
       feld.classList.toggle("arbeitet", arbeitet);
-      feld.classList.toggle("erledigt", !arbeitet && agenten_hier.length > 0);
       live_feld = feld.querySelector(".label_live");
       if (live_feld) {
-        live_text = text_der_arbeit(agenten_hier, bilder[i].knoten);
+        live_text = text_der_arbeit(agenten_hier, bilder[i].knoten).replace(/\n/g, " · ");
+        if (!live_text) {
+          live_text = bilder[i].knoten.zustand || "bereit";
+        }
         if (live_feld.textContent !== live_text) {
           live_feld.textContent = live_text;
         }
@@ -717,7 +790,9 @@ function zeichne_szene() {
     }
     bilder[i].knoten.sx = bilder[i].bild.sx;
     bilder[i].knoten.sy = bilder[i].bild.sy;
-    bilder[i].knoten.sr = radius;
+    bilder[i].knoten.sr = Math.max(bilder[i].halb_b, bilder[i].halb_h);
+    bilder[i].knoten.sb = bilder[i].halb_b;
+    bilder[i].knoten.sh = bilder[i].halb_h;
   }
 }
 
@@ -743,16 +818,25 @@ function maus_auf_buehne(ereignis) {
 function treffer(x, y) {
   var i;
   var beste = null;
+  var beste_abstand = 1e9;
   var dx;
   var dy;
   var abstand_px;
+  var halb_b;
+  var halb_h;
   for (i = 0; i < knoten.length; i++) {
-    dx = knoten[i].sx - x;
-    dy = knoten[i].sy - y;
-    abstand_px = Math.sqrt(dx * dx + dy * dy);
-    if (abstand_px <= knoten[i].sr + 10) {
-      if (!beste || knoten[i].sr < beste.sr) {
+    if (!knoten[i].sichtbar) {
+      continue;
+    }
+    halb_b = knoten[i].sb || knoten[i].sr;
+    halb_h = knoten[i].sh || knoten[i].sr;
+    dx = x - knoten[i].sx;
+    dy = y - knoten[i].sy;
+    if (Math.abs(dx) <= halb_b && Math.abs(dy) <= halb_h) {
+      abstand_px = Math.sqrt(dx * dx + dy * dy);
+      if (abstand_px < beste_abstand) {
         beste = knoten[i];
+        beste_abstand = abstand_px;
       }
     }
   }
@@ -830,15 +914,17 @@ function binde_maus() {
 
 function rahmen() {
   if (!zieht && !schiebt) {
-    yaw += yaw_tempo;
-    pitch += pitch_tempo;
-    yaw_tempo *= 0.96;
-    pitch_tempo *= 0.96;
     if (dreh_stopp) {
       yaw_tempo = 0;
       pitch_tempo = 0;
-    } else if (Math.abs(yaw_tempo) < 0.0008) {
-      yaw_tempo = 0.0008;
+    } else {
+      yaw += yaw_tempo;
+      pitch += pitch_tempo;
+      yaw_tempo *= 0.96;
+      pitch_tempo *= 0.96;
+      if (Math.abs(yaw_tempo) < 0.0004) {
+        yaw += Math.sin(laufzeit * 0.28) * 0.0011;
+      }
     }
   }
   laufzeit += 0.016;
